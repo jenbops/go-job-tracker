@@ -74,7 +74,8 @@ Then open http://127.0.0.1:8080. The page has:
 - an edit form, and a delete button that asks first
 - a status menu on each row, so you can change a status without opening the
   edit form
-- a stats page at `/stats` with counts by status, source and week
+- a stats page at `/stats` with counts by status, source and week, plus a TWC work search table by Sunday to Saturday benefit week.
+
 
 The server listens on 127.0.0.1 only, so nothing else on your network can
 reach it. Use `-addr` to change that, and only if you understand the risk,
