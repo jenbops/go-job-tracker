@@ -80,6 +80,15 @@ The server listens on 127.0.0.1 only, so nothing else on your network can
 reach it. Use `-addr` to change that, and only if you understand the risk,
 since the data is personal.
 
+## Run in a container
+
+Build the image, then start it in the background. The database lives in ~/job-tracker-data on your Mac and is mounted into the container.
+
+docker build -t go-job-tracker .
+docker run -d --name jobtracker --restart unless-stopped -p 127.0.0.1:8080:8080 -v ~/job-tracker-data:/data go-job-tracker
+
+Open http://127.0.0.1:8080. The port is published to localhost only, because the app has no login.
+
 ## Where the data lives
 
 On macOS the database is at
@@ -91,6 +100,8 @@ file, for example a practice copy:
 
 The database and CSV files are git-ignored so personal data stays out of
 the repo.
+
+Stats page: http://127.0.0.1:8080/stats shows counts by status, source and week.
 
 ## Tests
 
