@@ -24,6 +24,19 @@
 <h2>By source</h2>
 {{template "bars" .BySource}}
 
+<h2>TWC work search by benefit week</h2>
+<p>Reported actions per Sunday to Saturday week. Needed per week: {{(index .TWC 0).Need}}.</p>
+<table>
+  <tr><th>Period</th><th>Reported</th><th>Result</th></tr>
+  {{range .TWC}}
+  <tr>
+    <td>{{.Start}} to {{.End}}</td>
+    <td>{{.N}} of {{.Need}}</td>
+    <td>{{if .Met}}Met{{else if .Current}}In progress, {{.Short}} to go{{else}}Short by {{.Short}}{{end}}</td>
+  </tr>
+  {{end}}
+</table>
+
 <h2>By week reviewed</h2>
 {{template "bars" .ByWeek}}
 </body>

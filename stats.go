@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"time"
 )
 
 // Count is one bar in a chart.
@@ -18,6 +19,19 @@ type Stats struct {
 	ByStatus []Count
 	BySource []Count
 	ByWeek   []Count
+	TWC      []TWCWeek
+}
+
+const (
+	twcWeeklyNeed = 5  // check against your TWC notice
+	twcWeeksShown = 12 // how many benefit weeks to list
+)
+
+// TWCWeek is one Sunday-to-Saturday TWC benefit week.
+type TWCWeek struct {
+	Start, End          string // m/d/yyyy
+	N, Need, Short, Pct int
+	Met, Current        bool
 }
 
 // GetStats counts applications by status, source and week.
@@ -46,6 +60,10 @@ func GetStats(db *sql.DB) (Stats, error) {
 		FROM applications
 		WHERE date(date_reviewed) IS NOT NULL
 		GROUP BY week ORDER BY week DESC LIMIT 12`)
+	if err != nil {
+		return s, err
+	}
+	s.TWC, err = twcWeeks(db, time.Now())
 	if err != nil {
 		return s, err
 	}
@@ -83,6 +101,59 @@ func countBy(db *sql.DB, query string) ([]Count, error) {
 		if out[i].Pct < 3 {
 			out[i].Pct = 3 // keep tiny bars visible
 		}
+	}
+	return out, nil
+}
+func twcWeeks(db *sql.DB, today time.Time) ([]TWCWeek, error) {
+	rows, err := db.Query(`
+		SELECT date(date_reviewed, '-6 days', 'weekday 0') AS week, COUNT(*)
+		FROM applications
+		WHERE date(date_reviewed) IS NOT NULL
+		  AND LOWER(reported) = 'yes'
+		  AND COALESCE(status, '') <> 'Passed'
+		GROUP BY week`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	counts := map[string]int{}
+	for rows.Next() {
+		var week string
+		var n int
+		if err := rows.Scan(&week, &n); err != nil {
+			return nil, err
+		}
+		counts[week] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	thisSunday := today.AddDate(0, 0, -int(today.Weekday()))
+	var out []TWCWeek
+	for i := 0; i < twcWeeksShown; i++ {
+		start := thisSunday.AddDate(0, 0, -7*i)
+		end := start.AddDate(0, 0, 6)
+		n := counts[start.Format("2006-01-02")]
+		short := twcWeeklyNeed - n
+		if short < 0 {
+			short = 0
+		}
+		pct := n * 100 / twcWeeklyNeed
+		if pct > 100 {
+			pct = 100
+		}
+		out = append(out, TWCWeek{
+			Start:   start.Format("1/2/2006"),
+			End:     end.Format("1/2/2006"),
+			N:       n,
+			Need:    twcWeeklyNeed,
+			Short:   short,
+			Pct:     pct,
+			Met:     n >= twcWeeklyNeed,
+			Current: i == 0,
+		})
 	}
 	return out, nil
 }

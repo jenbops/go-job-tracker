@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFilterApps(t *testing.T) {
@@ -221,5 +222,42 @@ func TestGetStats(t *testing.T) {
 	}
 	if len(s.ByWeek) != 2 || s.ByWeek[0].Label != "Week of 11/30/2026" || s.ByWeek[1].N != 2 {
 		t.Errorf("by week = %+v", s.ByWeek)
+	}
+}
+func TestTWCWeeks(t *testing.T) {
+	db := newTestDB(t)
+	rows := []struct{ company, reported, date, status string }{
+		{"A", "Yes", "2026-11-22", "Applied"}, // Sunday, first day of period 1
+		{"B", "Yes", "2026-11-25", "Applied"},
+		{"C", "Yes", "2026-11-28", "Rejected"}, // Saturday, last day of period 1
+		{"D", "No", "2026-11-26", "Applied"},   // not reported: skipped
+		{"E", "Yes", "2026-11-24", "Passed"},   // passed on posting: skipped
+		{"F", "Yes", "2026-11-29", "Applied"},  // Sunday, first day of period 2
+		{"G", "Yes", "2026-12-05", "Applied"},  // Saturday, last day of period 2
+	}
+	for _, r := range rows {
+		if _, err := AddApplication(db, Application{
+			Company:      r.company,
+			Reported:     r.reported,
+			DateReviewed: r.date,
+			Status:       r.status,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	today := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	w, err := twcWeeks(db, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w) != twcWeeksShown {
+		t.Fatalf("got %d weeks, want %d", len(w), twcWeeksShown)
+	}
+	if w[0].Start != "11/29/2026" || w[0].End != "12/5/2026" || w[0].N != 2 || !w[0].Current || w[0].Short != 3 {
+		t.Errorf("current week wrong: %+v", w[0])
+	}
+	if w[1].Start != "11/22/2026" || w[1].End != "11/28/2026" || w[1].N != 3 || w[1].Current || w[1].Short != 2 {
+		t.Errorf("previous week wrong: %+v", w[1])
 	}
 }

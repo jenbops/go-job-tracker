@@ -8,6 +8,7 @@ import (
 	"net/http" // add this line
 	"os"
 	"time"
+	_ "time/tzdata"   // add inside the import block in main.go
 )
 
 func main() {
